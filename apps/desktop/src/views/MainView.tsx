@@ -20,7 +20,8 @@ export interface MainViewProps {
   installing: boolean;
   /** Error from the app's own last attempt (before the service took over). */
   localError: AppError | null;
-  browserPending: boolean;
+  /** A sign-in is waiting in an app window or in the system browser. */
+  browserPending: "window" | "browser" | null;
 }
 
 export function MainView({ onSettings, onRouting, onPower, onInstallService, onDiagnostics, installing, localError, browserPending }: MainViewProps) {
@@ -68,7 +69,7 @@ export function MainView({ onSettings, onRouting, onPower, onInstallService, onD
           {connected && elapsed !== null ? (
             <span data-testid="elapsed">{formatElapsed(elapsed)}</span>
           ) : browserPending && !connected ? (
-            <span>{t("main.browserPending")}</span>
+            <span>{t(browserPending === "browser" ? "main.browserPendingSystem" : "main.browserPending")}</span>
           ) : shownError && (failed || state === "reconnecting") ? (
             <button
               type="button"

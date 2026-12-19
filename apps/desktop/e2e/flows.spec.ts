@@ -193,3 +193,12 @@ test("keyboard: power button and settings are reachable with Tab", async ({ page
   await expect(page.getByTestId("auth-dialog")).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
 });
+
+test("official page sign-in opens the system browser and waits for its VPN link", async ({ page }) => {
+  await page.goto("/?scenario=disconnected&lang=en");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const dialog = page.getByTestId("auth-dialog");
+  await dialog.getByRole("button", { name: "Sign in on the official page" }).click();
+  await expect(dialog.getByText("click its VPN link")).toBeVisible();
+  await expect(page.getByText("Sign in in your browser, then click the VPN link.")).toBeVisible();
+});

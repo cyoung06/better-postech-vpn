@@ -361,6 +361,7 @@ export function installMockBackend(params: URLSearchParams) {
           snap.authenticating = false;
           push();
           return null;
+        case "auth_open_system_browser":
         case "auth_open_browser":
           return null;
         case "disconnect":

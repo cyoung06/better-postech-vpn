@@ -32,5 +32,6 @@ tracing-subscriber.workspace = true
 url.workspace = true
 tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
-tauri-plugin-single-instance = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 sys-locale = "0.3"
+tauri-plugin-deep-link = "2"

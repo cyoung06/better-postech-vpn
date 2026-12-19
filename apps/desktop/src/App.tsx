@@ -64,6 +64,14 @@ function Shell() {
     await startConnect();
   }, [state, busy, flow, run, startConnect]);
 
+  // A sign-in on the official page (app window or system browser) finished:
+  // the session reached the network service, so the waiting dialog is done.
+  const { dismiss } = flow;
+  const browserWaiting = flow.auth.kind === "browser";
+  React.useEffect(() => {
+    if (browserWaiting && (state === "connecting" || state === "connected")) dismiss();
+  }, [browserWaiting, state, dismiss]);
+
   // Tray "Connect": sign-in may need this window.
   React.useEffect(() => {
     const un = onTrayConnect(() => {
@@ -117,7 +125,7 @@ function Shell() {
           onDiagnostics={() => setDiagnostics(true)}
           installing={installing}
           localError={busy || state === "connected" ? null : flow.error}
-          browserPending={flow.auth.kind === "browser" && flow.auth.opened}
+          browserPending={flow.auth.kind === "browser" && flow.auth.opened ? (flow.auth.external ? "browser" : "window") : null}
         />
       ) : (
         <SettingsView

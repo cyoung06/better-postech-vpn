@@ -14,6 +14,7 @@ export const api = {
   authSubmit: (values: Record<string, string>, remember: boolean) => invoke<AuthOutcome>("auth_submit", { submission: { values, remember } }),
   authCancel: () => invoke<void>("auth_cancel"),
   authOpenBrowser: (url: string) => invoke<void>("auth_open_browser", { url }),
+  authOpenSystemBrowser: () => invoke<void>("auth_open_system_browser"),
   disconnect: () => invoke<void>("disconnect"),
   setMode: (mode: RoutingMode) => invoke<void>("set_mode", { mode }),
   setRuleEnabled: (id: string, enabled: boolean) => invoke<void>("set_rule_enabled", { id, enabled }),
@@ -33,6 +34,11 @@ export const api = {
 
 export function onSnapshot(cb: (s: Snapshot) => void): Promise<UnlistenFn> {
   return listen<Snapshot>("snapshot", (e) => cb(e.payload));
+}
+
+/** A sign-in finished in the system browser could not be completed. */
+export function onBrowserSignInError(cb: (e: AppError) => void): Promise<UnlistenFn> {
+  return listen<AppError>("browser-signin-error", (e) => cb(e.payload));
 }
 
 export function onTrayConnect(cb: () => void): Promise<UnlistenFn> {

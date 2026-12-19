@@ -358,6 +358,78 @@ pub async fn logout(session_cookie: &Secret) -> Result<(), AuthError> {
     Ok(())
 }
 
+/// Exchanges the one-time code (`otc`) from an `f5-vpn://` launch link for a
+/// session cookie.
+///
+/// This is how the server's webtop hands a browser session to a native client:
+/// after signing in on the official page, its network access link opens
+/// `f5-vpn://…&otc=…`, and the client trades the code, which is single use,
+/// for the session id.
+pub async fn session_from_otc(otc: &str) -> Result<Secret, AuthError> {
+    let base =
+        Url::parse(&format!("https://{}/", pvpn_core::OFFICIAL_SERVER_HOST)).expect("valid URL");
+    session_from_otc_at(&base, otc).await
+}
+
+/// [`session_from_otc`] against an explicit base URL. Used by tests.
+#[doc(hidden)]
+pub async fn session_from_otc_at(base: &Url, otc: &str) -> Result<Secret, AuthError> {
+    if otc.is_empty() || otc.len() > 256 || !otc.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(AuthError::Protocol("malformed one-time code".into()));
+    }
+    let client = reqwest::Client::builder()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(15))
+        .https_only(base.scheme() == "https")
+        .user_agent(user_agent())
+        .build()
+        .map_err(|e| AuthError::Protocol(e.to_string()))?;
+    let url = base
+        .join("vdesk/get_sessid_for_token.php3")
+        .expect("valid URL");
+    let resp = client
+        .get(url)
+        .header("X-ACCESS-Session-Token", otc)
+        .send()
+        .await
+        .map_err(net_err)?;
+    let status = resp.status();
+    if status.is_server_error() {
+        return Err(AuthError::ServerUnavailable(format!("HTTP {status}")));
+    }
+    let headers = resp.headers();
+    let from_header = headers
+        .get("X-ACCESS-Session-ID")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string);
+    let from_cookie = || {
+        headers
+            .get_all(reqwest::header::SET_COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .find_map(|c| {
+                let v = c.split(';').next()?.trim().strip_prefix("MRHSession=")?;
+                (!v.is_empty() && v != "deleted").then(|| v.to_string())
+            })
+    };
+    match from_header.or_else(from_cookie) {
+        Some(sid) if sid.chars().all(|c| c.is_ascii_alphanumeric()) => {
+            Ok(Secret(format!("MRHSession={sid}")))
+        }
+        Some(_) => Err(AuthError::Protocol("malformed session id".into())),
+        None => {
+            // Header names only: values may be secrets.
+            let names: Vec<&str> = headers.keys().map(|k| k.as_str()).collect();
+            Err(AuthError::SessionExpired(Some(format!(
+                "no session for the one-time code (HTTP {status}; headers: {})",
+                names.join(", ")
+            ))))
+        }
+    }
+}
+
 fn net_err(e: reqwest::Error) -> AuthError {
     // Error text from reqwest never includes request bodies.
     let mut msg = e.to_string();
