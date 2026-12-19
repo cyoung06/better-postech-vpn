@@ -80,10 +80,18 @@ pub async fn show(_app: &AppHandle, _prompt: NativePrompt) -> Result<NativeAnswe
 #[cfg(not(target_os = "macos"))]
 pub fn close(_app: &AppHandle) {}
 
+/// Bumped by every show and close. Requests reach the main thread through
+/// different paths and may arrive out of order; one that is no longer the
+/// latest is dropped there, so a close is never undone by an older show.
+#[cfg(target_os = "macos")]
+static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 #[cfg(target_os = "macos")]
 pub async fn show(app: &AppHandle, prompt: NativePrompt) -> Result<NativeAnswer, AppError> {
+    use std::sync::atomic::Ordering;
     use tauri::Manager;
 
+    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| AppError::new(ErrorCode::Internal, "main window not found"))?;
@@ -92,14 +100,21 @@ pub async fn show(app: &AppHandle, prompt: NativePrompt) -> Result<NativeAnswer,
         .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?
         as usize;
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || macos::show(ns_window, prompt, tx))
-        .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?;
+    app.run_on_main_thread(move || {
+        if GENERATION.load(Ordering::SeqCst) == generation {
+            macos::show(ns_window, prompt, tx);
+        } else {
+            let _ = tx.send(NativeAnswer::Closed);
+        }
+    })
+    .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?;
     rx.await
         .map_err(|_| AppError::new(ErrorCode::Internal, "sign-in sheet unavailable"))
 }
 
 #[cfg(target_os = "macos")]
 pub fn close(app: &AppHandle) {
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let _ = app.run_on_main_thread(macos::close);
 }
 
@@ -201,14 +216,16 @@ mod macos {
         parent: Retained<NSWindow>,
         panel: Retained<NSPanel>,
         stack: Retained<NSStackView>,
-        /// Field names and kinds; a prompt with the same shape updates in place.
-        shape: Vec<(String, String)>,
+        /// What the sheet was built from besides values and messages; a prompt
+        /// with the same shape updates the sheet in place.
+        shape: Vec<String>,
         controls: Vec<(String, Control)>,
         remember: Option<Retained<NSButton>>,
         message: Retained<NSTextField>,
         error: Retained<NSTextField>,
         spinner: Retained<NSProgressIndicator>,
         submit: Retained<NSButton>,
+        cancel: Retained<NSButton>,
         browser: Option<Retained<NSButton>>,
         pending: Option<Sender<NativeAnswer>>,
         _target: Retained<Target>,
@@ -216,6 +233,10 @@ mod macos {
 
     thread_local! {
         static SHEET: RefCell<Option<Sheet>> = const { RefCell::new(None) };
+        /// The last sheet ended, kept until the next one ends: a sheet may be
+        /// ended from its own button's action, which must not free the button
+        /// or the action's target while AppKit is still delivering the click.
+        static RETIRED: RefCell<Option<Sheet>> = const { RefCell::new(None) };
     }
 
     fn content_type(name: Option<&str>) -> Option<&'static NSTextContentType> {
@@ -291,11 +312,7 @@ mod macos {
         let Some(parent) = (unsafe { Retained::retain(ns_window as *mut NSWindow) }) else {
             return;
         };
-        let shape: Vec<(String, String)> = prompt
-            .fields
-            .iter()
-            .map(|f| (f.name.clone(), f.kind.clone()))
-            .collect();
+        let shape = shape_of(&prompt);
         SHEET.with_borrow_mut(|slot| {
             let reuse = slot.as_ref().is_some_and(|s| s.shape == shape);
             if !reuse && let Some(old) = slot.take() {
@@ -314,6 +331,21 @@ mod macos {
         });
     }
 
+    fn shape_of(p: &NativePrompt) -> Vec<String> {
+        let mut shape = vec![
+            p.title.clone(),
+            p.submit.clone(),
+            p.cancel.clone(),
+            format!("{:?}", p.remember_label),
+            format!("{:?}", p.browser_label),
+        ];
+        for f in &p.fields {
+            let options: Vec<&str> = f.options.iter().map(|o| o.label.as_str()).collect();
+            shape.push(format!("{}|{}|{}|{:?}", f.name, f.kind, f.label, options));
+        }
+        shape
+    }
+
     pub fn close() {
         if let Some(s) = SHEET.with_borrow_mut(Option::take) {
             end(s);
@@ -328,6 +360,7 @@ mod macos {
         unsafe { s.spinner.stopAnimation(None) };
         s.parent.endSheet(&s.panel);
         s.panel.orderOut(None);
+        RETIRED.with_borrow_mut(|r| *r = Some(s));
     }
 
     fn clicked(tag: isize) {
@@ -388,6 +421,9 @@ mod macos {
             b.setEnabled(!busy);
         }
         s.submit.setEnabled(!busy);
+        // The answer is already on its way; cancelling now could not reach
+        // the app, so wait for the result.
+        s.cancel.setEnabled(!busy);
         if let Some(b) = &s.browser {
             b.setEnabled(!busy);
         }
@@ -443,7 +479,7 @@ mod macos {
 
     fn build(
         parent: Retained<NSWindow>,
-        shape: Vec<(String, String)>,
+        shape: Vec<String>,
         p: &NativePrompt,
         mtm: MainThreadMarker,
     ) -> Sheet {
@@ -602,6 +638,7 @@ mod macos {
             error,
             spinner,
             submit,
+            cancel,
             browser,
             pending: None,
             _target: target,
