@@ -472,14 +472,10 @@ pub fn open_browser(app: &AppHandle, url: String) -> Result<(), AppError> {
     Ok(())
 }
 
-/// How long after the official page is opened in the browser its launch link
-/// is accepted.
 const BROWSER_SIGNIN_WINDOW: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
-/// Opens the official logon page in the system browser, where the user's
-/// browser and password manager extensions work. After signing in, the user
-/// clicks the webtop's network access link, which opens an `f5-vpn://` launch
-/// link handled by [`handle_launch_link`].
+/// Opens the official logon page in the system browser. Its VPN link comes
+/// back through [`handle_launch_link`].
 pub fn open_system_browser(app: &AppHandle) -> Result<(), AppError> {
     require_service(app)?;
     let st = app.state::<AppState>();
@@ -488,39 +484,26 @@ pub fn open_system_browser(app: &AppHandle) -> Result<(), AppError> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?;
-    st.log("official page opened in the system browser");
     Ok(())
 }
 
-/// Handles an `f5-vpn://` launch link from the browser: exchanges its
-/// one-time code for a session and hands the session to the network service.
-/// Links are accepted only for the official server and only shortly after the
-/// user started a browser sign-in here, so a web page cannot connect the user
-/// to a session of someone else's choosing.
+/// Connects with the session from an `f5-vpn://` launch link. Only accepted
+/// for the official server, shortly after a browser sign-in started here.
 pub fn handle_launch_link(app: &AppHandle, url: url::Url) {
     if url.scheme() != "f5-vpn" {
         return;
     }
     let st = app.state::<AppState>();
-    // Parameter values are never logged: the one-time code is a secret.
     let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
     if params.get("server").map(String::as_str) != Some(pvpn_core::OFFICIAL_SERVER_HOST) {
-        st.log("ignored a launch link for another server");
         return;
     }
     let started = st.browser_signin.lock().expect("browser").take();
     if !started.is_some_and(|t| t.elapsed() < BROWSER_SIGNIN_WINDOW) {
-        st.log("ignored a launch link: no browser sign-in was started here");
         return;
     }
     crate::show_main(app);
     let Some(otc) = params.get("otc").cloned() else {
-        let mut names: Vec<&str> = params.keys().map(String::as_str).collect();
-        names.sort_unstable();
-        st.log(format!(
-            "launch link without a one-time code (parameters: {})",
-            names.join(", ")
-        ));
         let e = AppError::new(
             ErrorCode::ProtocolMismatch,
             "launch link has no one-time code",
@@ -530,7 +513,6 @@ pub fn handle_launch_link(app: &AppHandle, url: url::Url) {
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        // The browser session replaces any sign-in in progress in the app.
         app.state::<AppState>().auth.lock().await.take();
         if let Some(w) = app.get_webview_window("signin") {
             let _ = w.close();

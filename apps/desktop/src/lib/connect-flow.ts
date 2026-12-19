@@ -9,7 +9,6 @@ export type AuthUi =
       kind: "browser";
       reason: "enrollment" | "unsupported_page" | "manual";
       url: string;
-      /** Opened in the system browser rather than an app window. */
       external: boolean;
       opened: boolean;
       error: AppError | null;
@@ -72,9 +71,7 @@ export function useConnectFlow() {
     }
   }, [auth]);
 
-  /** Sign in on the official page in the system browser instead of the in-app
-   *  form, so browser password managers work. The page's VPN link hands the
-   *  session back to the app. */
+  /** Sign in on the official page in the system browser. */
   const signInWithBrowser = React.useCallback(async (url: string) => {
     // Abandon any in-progress in-app sign-in; the browser takes over.
     await api.authCancel().catch(() => {});
@@ -87,7 +84,6 @@ export function useConnectFlow() {
     }
   }, []);
 
-  // The browser hand-off failed after the dialog may have been dismissed.
   React.useEffect(() => {
     const un = onBrowserSignInError((e) => {
       setAuth({ kind: "closed" });

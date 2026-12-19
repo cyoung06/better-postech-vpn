@@ -45,7 +45,6 @@ pub async fn auth_open_browser(app: AppHandle, url: String) -> Result<(), AppErr
     auth::open_browser(&app, url)
 }
 
-/// Opens the official logon page in the system browser.
 #[tauri::command]
 pub fn auth_open_system_browser(app: AppHandle) -> Result<(), AppError> {
     auth::open_system_browser(&app)

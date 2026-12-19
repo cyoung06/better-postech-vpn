@@ -36,7 +36,6 @@ export function onSnapshot(cb: (s: Snapshot) => void): Promise<UnlistenFn> {
   return listen<Snapshot>("snapshot", (e) => cb(e.payload));
 }
 
-/** A sign-in finished in the system browser could not be completed. */
 export function onBrowserSignInError(cb: (e: AppError) => void): Promise<UnlistenFn> {
   return listen<AppError>("browser-signin-error", (e) => cb(e.payload));
 }

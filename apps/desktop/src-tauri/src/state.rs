@@ -39,8 +39,7 @@ pub struct AppState {
     /// Cached keyring lookup: Some(true/false), or None if the keyring failed.
     pub saved_password: Mutex<Option<bool>>,
     pub keyring_error: Mutex<Option<AppError>>,
-    /// When the official page was opened in the system browser; a launch link
-    /// from the browser is accepted only while this is recent.
+    /// When a browser sign-in was started.
     pub browser_signin: Mutex<Option<std::time::Instant>>,
     pub tray_available: AtomicBool,
     pub quitting: AtomicBool,

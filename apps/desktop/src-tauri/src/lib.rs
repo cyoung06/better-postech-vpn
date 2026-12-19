@@ -63,7 +63,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
-        // After single-instance, which forwards launch links to this plugin.
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::load())
@@ -93,18 +92,11 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             app.state::<AppState>().refresh_saved_password();
-            // `f5-vpn://` launch links from the official page in the browser.
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                // Installers register the scheme. Development builds register
-                // it at runtime (Windows/Linux only; macOS needs the bundle).
-                // Not done in release builds: it would take the scheme back
-                // from F5's own client on every launch.
+                // Installers register the scheme; this covers dev builds.
                 #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
-                if let Err(e) = app.deep_link().register_all() {
-                    app.state::<AppState>()
-                        .log(format!("launch link registration: {e}"));
-                }
+                let _ = app.deep_link().register_all();
                 let h = handle.clone();
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {

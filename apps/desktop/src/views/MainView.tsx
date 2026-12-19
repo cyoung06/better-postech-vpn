@@ -20,7 +20,6 @@ export interface MainViewProps {
   installing: boolean;
   /** Error from the app's own last attempt (before the service took over). */
   localError: AppError | null;
-  /** A sign-in is waiting in an app window or in the system browser. */
   browserPending: "window" | "browser" | null;
 }
 

@@ -360,18 +360,13 @@ pub async fn logout(session_cookie: &Secret) -> Result<(), AuthError> {
 
 /// Exchanges the one-time code (`otc`) from an `f5-vpn://` launch link for a
 /// session cookie.
-///
-/// This is how the server's webtop hands a browser session to a native client:
-/// after signing in on the official page, its network access link opens
-/// `f5-vpn://…&otc=…`, and the client trades the code, which is single use,
-/// for the session id.
 pub async fn session_from_otc(otc: &str) -> Result<Secret, AuthError> {
     let base =
         Url::parse(&format!("https://{}/", pvpn_core::OFFICIAL_SERVER_HOST)).expect("valid URL");
     session_from_otc_at(&base, otc).await
 }
 
-/// [`session_from_otc`] against an explicit base URL. Used by tests.
+/// Used by tests.
 #[doc(hidden)]
 pub async fn session_from_otc_at(base: &Url, otc: &str) -> Result<Secret, AuthError> {
     if otc.is_empty() || otc.len() > 256 || !otc.chars().all(|c| c.is_ascii_alphanumeric()) {
@@ -419,14 +414,9 @@ pub async fn session_from_otc_at(base: &Url, otc: &str) -> Result<Secret, AuthEr
             Ok(Secret(format!("MRHSession={sid}")))
         }
         Some(_) => Err(AuthError::Protocol("malformed session id".into())),
-        None => {
-            // Header names only: values may be secrets.
-            let names: Vec<&str> = headers.keys().map(|k| k.as_str()).collect();
-            Err(AuthError::SessionExpired(Some(format!(
-                "no session for the one-time code (HTTP {status}; headers: {})",
-                names.join(", ")
-            ))))
-        }
+        None => Err(AuthError::SessionExpired(Some(format!(
+            "no session for the one-time code (HTTP {status})"
+        )))),
     }
 }
 

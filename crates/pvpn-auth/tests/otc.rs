@@ -1,12 +1,9 @@
-//! Browser hand-off: exchanging an `f5-vpn://` one-time code for a session,
-//! against a local mock. Not evidence that the real server behaves the same
-//! (see docs/testing.md).
+//! `f5-vpn://` one-time code exchange against a local mock.
 
 use pvpn_auth::{AuthError, session_from_otc_at};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-/// Serves one response chosen from the request head.
 async fn serve(respond: fn(&str) -> String) -> url::Url {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

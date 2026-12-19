@@ -64,9 +64,7 @@ function Shell() {
     await startConnect();
   }, [state, busy, flow, run, startConnect]);
 
-  // A sign-in on the official page (app window or system browser) finished:
-  // the session reached the network service, so a waiting dialog, or a
-  // prompt left open in the app, is done.
+  // Connected through the official page: close whatever sign-in UI is open.
   const { dismiss } = flow;
   const waiting = flow.auth.kind === "browser" || (flow.auth.kind === "prompt" && !flow.auth.busy);
   React.useEffect(() => {
