@@ -96,7 +96,11 @@ pub fn run() {
             // `f5-vpn://` launch links from the official page in the browser.
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                // Installers register the scheme; this covers development builds.
+                // Installers register the scheme. Development builds register
+                // it at runtime (Windows/Linux only; macOS needs the bundle).
+                // Not done in release builds: it would take the scheme back
+                // from F5's own client on every launch.
+                #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
                 if let Err(e) = app.deep_link().register_all() {
                     app.state::<AppState>()
                         .log(format!("launch link registration: {e}"));

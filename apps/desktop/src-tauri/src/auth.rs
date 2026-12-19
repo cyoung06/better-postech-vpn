@@ -530,6 +530,11 @@ pub fn handle_launch_link(app: &AppHandle, url: url::Url) {
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        // The browser session replaces any sign-in in progress in the app.
+        app.state::<AppState>().auth.lock().await.take();
+        if let Some(w) = app.get_webview_window("signin") {
+            let _ = w.close();
+        }
         set_authenticating(&app, true);
         let result = match pvpn_auth::session_from_otc(&otc).await {
             Ok(cookie) => connect_service(&app, cookie).await,
