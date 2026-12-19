@@ -361,6 +361,11 @@ export function installMockBackend(params: URLSearchParams) {
           snap.authenticating = false;
           push();
           return null;
+        case "auth_native_prompt":
+          // Native sheets need the real app; the UI falls back to its own form.
+          throw err("internal", "native sign-in is not available in the preview");
+        case "auth_native_close":
+          return null;
         case "auth_open_browser":
           return null;
         case "disconnect":

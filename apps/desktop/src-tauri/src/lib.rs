@@ -2,6 +2,7 @@
 
 mod auth;
 mod commands;
+mod native_prompt;
 mod service_setup;
 mod state;
 mod tray;
@@ -71,6 +72,8 @@ pub fn run() {
             commands::auth_submit,
             commands::auth_cancel,
             commands::auth_open_browser,
+            commands::auth_native_prompt,
+            commands::auth_native_close,
             commands::disconnect,
             commands::set_mode,
             commands::set_rule_enabled,

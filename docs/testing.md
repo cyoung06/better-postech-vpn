@@ -36,6 +36,10 @@ it requires live HEMOS credentials, which are never committed. Verify it by hand
      server's own form (email code or authenticator app) — enter the code. To
      prefer the email method, set the account's MFA method to `SMTP` (CLI `--mfa
      SMTP`, or Settings in the app).
+   - **macOS app:** the prompt appears as a native sheet on the main window,
+     not the in-app form, so system AutoFill can fill it. Click into the HEMOS ID
+     field and check that AutoFill offers saved logins (Passwords, or any
+     credential provider that supports passwords).
 3. Confirm the session: `pvpn status` shows **Connected**, a latency figure, and
    live VPN / direct throughput.
 4. Verify routing:
