@@ -1,15 +1,4 @@
-//! Native sign-in sheet (macOS).
-//!
-//! The web form cannot be filled by system AutoFill, so on macOS sign-in
-//! prompts are shown as an AppKit sheet on the main window. Its fields are
-//! real `NSTextField`/`NSSecureTextField`s tagged with username, password and
-//! one-time-code content types, so the system AutoFill (Passwords and any
-//! enabled credential provider extension) can offer to fill them.
-//!
-//! The UI passes the prompt with labels already localized; the answers go back
-//! to the UI, which submits them through the normal `auth_submit` path. After
-//! an answer the sheet stays open and busy until the UI shows the next prompt
-//! (updating the sheet in place when only the error changed) or closes it.
+//! Native sign-in sheet (macOS), so system AutoFill can fill the fields.
 
 use std::collections::HashMap;
 
@@ -20,9 +9,7 @@ use tauri::AppHandle;
 #[derive(Debug, Clone, Deserialize)]
 pub struct NativeField {
     pub name: String,
-    /// text | password | choice | checkbox
     pub kind: String,
-    /// username | password | otp | other: the AutoFill content type.
     pub content: Option<String>,
     pub label: String,
     pub value: Option<String>,
@@ -39,33 +26,27 @@ pub struct NativeOption {
 #[derive(Debug, Clone, Deserialize)]
 pub struct NativePrompt {
     pub title: String,
-    /// Shown under the title, e.g. the server host.
     pub subtitle: String,
-    /// The server's message, if any.
     pub message: Option<String>,
-    /// Shown in red under the fields.
     pub error: Option<String>,
     pub fields: Vec<NativeField>,
     pub submit: String,
     pub cancel: String,
-    /// Label of the "remember password" checkbox; `None` hides it.
     pub remember_label: Option<String>,
     pub remember: bool,
-    /// Label of a link that switches to the official sign-in page.
     pub browser_label: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NativeAnswer {
-    /// The sheet stays open and busy until the next `show` or `close`.
     Submit {
         values: HashMap<String, String>,
         remember: bool,
     },
     Cancel,
     Browser,
-    /// The sheet was replaced or closed by the app before an answer.
+    /// Replaced or closed by the app before an answer.
     Closed,
 }
 
@@ -80,9 +61,8 @@ pub async fn show(_app: &AppHandle, _prompt: NativePrompt) -> Result<NativeAnswe
 #[cfg(not(target_os = "macos"))]
 pub fn close(_app: &AppHandle) {}
 
-/// Bumped by every show and close. Requests reach the main thread through
-/// different paths and may arrive out of order; one that is no longer the
-/// latest is dropped there, so a close is never undone by an older show.
+/// Show and close requests can reach the main thread out of order; only the
+/// latest is applied.
 #[cfg(target_os = "macos")]
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -145,7 +125,6 @@ mod macos {
     const BROWSER: isize = 3;
 
     define_class!(
-        // Receives the sheet's button clicks.
         #[unsafe(super(NSObject))]
         #[thread_kind = MainThreadOnly]
         #[name = "BPVPNSignInSheetTarget"]
@@ -170,7 +149,6 @@ mod macos {
     enum Control {
         Text {
             field: Retained<NSTextField>,
-            /// Cleared when the server asks again (password, code).
             secret: bool,
         },
         Choice(Retained<NSPopUpButton>, Vec<String>),
@@ -216,8 +194,6 @@ mod macos {
         parent: Retained<NSWindow>,
         panel: Retained<NSPanel>,
         stack: Retained<NSStackView>,
-        /// What the sheet was built from besides values and messages; a prompt
-        /// with the same shape updates the sheet in place.
         shape: Vec<String>,
         controls: Vec<(String, Control)>,
         remember: Option<Retained<NSButton>>,
@@ -233,9 +209,7 @@ mod macos {
 
     thread_local! {
         static SHEET: RefCell<Option<Sheet>> = const { RefCell::new(None) };
-        /// The last sheet ended, kept until the next one ends: a sheet may be
-        /// ended from its own button's action, which must not free the button
-        /// or the action's target while AppKit is still delivering the click.
+        /// Keeps an ended sheet alive while its own button action may still be running.
         static RETIRED: RefCell<Option<Sheet>> = const { RefCell::new(None) };
     }
 
@@ -370,7 +344,6 @@ mod macos {
             };
             match tag {
                 SUBMIT => {
-                    // Every field but a checkbox needs a value.
                     if let Some((_, c)) = s.controls.iter().find(|(_, c)| {
                         !matches!(c, Control::Check(_)) && c.value().trim().is_empty()
                     }) {
@@ -421,8 +394,6 @@ mod macos {
             b.setEnabled(!busy);
         }
         s.submit.setEnabled(!busy);
-        // The answer is already on its way; cancelling now could not reach
-        // the app, so wait for the result.
         s.cancel.setEnabled(!busy);
         if let Some(b) = &s.browser {
             b.setEnabled(!busy);
@@ -437,7 +408,6 @@ mod macos {
         }
     }
 
-    /// Focuses the first empty field.
     fn focus(s: &Sheet) {
         if let Some((_, c)) = s
             .controls
@@ -452,7 +422,6 @@ mod macos {
         s.panel.setContentSize(s.stack.fittingSize());
     }
 
-    /// Shows a prompt with the same fields again, e.g. after a rejected answer.
     fn update(s: &mut Sheet, p: &NativePrompt) {
         set_text(&s.message, p.message.as_deref());
         set_text(&s.error, p.error.as_deref());
@@ -578,7 +547,6 @@ mod macos {
             stack.setCustomSpacing_afterView(10.0, b);
         }
 
-        // Spinner, then the buttons pushed to the trailing edge.
         let spinner = NSProgressIndicator::initWithFrame(
             NSProgressIndicator::alloc(mtm),
             NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(16.0, 16.0)),
@@ -602,7 +570,6 @@ mod macos {
         fixed_width(&row);
         stack.addArrangedSubview(&row);
 
-        // "Sign in on the official page", as a small centered link.
         let browser = p.browser_label.as_deref().map(|l| {
             let b = button(l, BROWSER, &target, mtm);
             b.setBordered(false);

@@ -362,7 +362,6 @@ export function installMockBackend(params: URLSearchParams) {
           push();
           return null;
         case "auth_native_prompt":
-          // Native sheets need the real app; the UI falls back to its own form.
           throw err("internal", "native sign-in is not available in the preview");
         case "auth_native_close":
           return null;

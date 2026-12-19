@@ -290,8 +290,6 @@ pub async fn quit(app: AppHandle) {
     crate::quit(&app).await
 }
 
-/// Shows a sign-in prompt as a native sheet (macOS), so system AutoFill can
-/// fill it. Fails on other platforms; the UI then uses its own form.
 #[tauri::command]
 pub async fn auth_native_prompt(
     app: AppHandle,
@@ -300,7 +298,6 @@ pub async fn auth_native_prompt(
     crate::native_prompt::show(&app, prompt).await
 }
 
-/// Closes the native sign-in sheet, if one is open.
 #[tauri::command]
 pub fn auth_native_close(app: AppHandle) {
     crate::native_prompt::close(&app)

@@ -23,9 +23,7 @@ export interface AuthDialogProps {
 
 export function AuthDialog({ auth, onSubmit, onCancel, onOpenBrowser, onSignInWithBrowser, onDismiss }: AuthDialogProps) {
   const { t, snap } = useApp();
-  // On macOS prompts are shown as a native sheet so system AutoFill (Passwords,
-  // Bitwarden and other credential providers) can fill them. If the sheet
-  // cannot be shown, fall back to the web form.
+  // macOS: a native sheet, so system AutoFill can fill it.
   const [nativeFailed, setNativeFailed] = React.useState(false);
   const native = snap.platform === "macos" && !nativeFailed && auth.kind === "prompt";
   const open = auth.kind !== "closed" && !native;
@@ -70,11 +68,6 @@ export function AuthDialog({ auth, onSubmit, onCancel, onOpenBrowser, onSignInWi
   );
 }
 
-/**
- * Shows the current prompt as a native sheet and reports the answer. The sheet
- * stays open (busy) while an answer is checked, is updated in place when the
- * server asks again, and closes when this component unmounts.
- */
 function NativeSheet({
   prompt,
   busy,
@@ -93,15 +86,12 @@ function NativeSheet({
   onUnavailable: () => void;
 }) {
   const { t, snap } = useApp();
-  // The last request shown; guards against StrictMode running effects twice.
   const shown = React.useRef<string | null>(null);
   const latest = React.useRef({ onSubmit, onCancel, onSignInWithBrowser, onUnavailable });
   latest.current = { onSubmit, onCancel, onSignInWithBrowser, onUnavailable };
 
   React.useEffect(() => {
     if (busy) {
-      // An answer is being checked: show the sheet again afterwards even if
-      // the server repeats the same prompt and error.
       shown.current = null;
       return;
     }
@@ -135,7 +125,6 @@ function NativeSheet({
         if (answer.type === "submit") cb.onSubmit(answer.values, answer.remember);
         else if (answer.type === "cancel") cb.onCancel();
         else if (answer.type === "browser") cb.onSignInWithBrowser(`https://${snap.server_host}/`);
-        // "closed": replaced by a newer request or closed by the app.
       },
       () => latest.current.onUnavailable(),
     );

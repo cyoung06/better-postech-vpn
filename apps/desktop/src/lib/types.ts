@@ -132,18 +132,14 @@ export type AuthOutcome =
   | ({ type: "prompt" } & PromptView)
   | { type: "browser"; reason: "enrollment" | "unsupported_page"; url: string };
 
-/** A sign-in prompt shown as a native sheet (macOS), labels already localized. */
 export interface NativePrompt {
   title: string;
-  /** Shown under the title, e.g. the server host. */
   subtitle: string;
   message: string | null;
-  /** Shown in red under the fields. */
   error: string | null;
   fields: {
     name: string;
     kind: FieldView["kind"];
-    /** AutoFill content type. */
     content: "username" | "password" | "otp" | null;
     label: string;
     value: string | null;
@@ -156,7 +152,6 @@ export interface NativePrompt {
   browser_label: string | null;
 }
 
-/** After "submit" the sheet stays open and busy until the next prompt or close. */
 export type NativeAnswer = { type: "submit"; values: Record<string, string>; remember: boolean } | { type: "cancel" } | { type: "browser" } | { type: "closed" };
 
 export interface RuleCheck {
