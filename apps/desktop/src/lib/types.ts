@@ -89,7 +89,7 @@ export interface RuleView {
 
 export interface Snapshot {
   version: string;
-  platform: "linux" | "macos" | "windows";
+  platform: "linux" | "macos" | "windows" | "android";
   server_host: string;
   service: ServiceState;
   status: DaemonStatus | null;

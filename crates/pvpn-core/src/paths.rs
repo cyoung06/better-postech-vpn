@@ -1,6 +1,15 @@
 //! Well-known file locations.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+static CONFIG_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Sets the configuration directory where the OS provides it at run time
+/// (Android). Only the first call has an effect.
+pub fn set_config_dir(dir: PathBuf) {
+    let _ = CONFIG_DIR.set(dir);
+}
 
 /// Directory name used on Linux and Windows.
 pub const DIR_NAME: &str = "better-postech-vpn";
@@ -11,6 +20,9 @@ pub const DIR_NAME: &str = "better-postech-vpn";
 /// * macOS: `~/Library/Application Support/dev.franknoh.better-postech-vpn`
 /// * Windows: `%APPDATA%\better-postech-vpn`
 pub fn config_dir() -> Option<PathBuf> {
+    if let Some(dir) = CONFIG_DIR.get() {
+        return Some(dir.clone());
+    }
     if let Some(dir) = std::env::var_os("PVPN_CONFIG_DIR") {
         return Some(PathBuf::from(dir));
     }

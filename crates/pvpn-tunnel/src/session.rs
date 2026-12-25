@@ -4,7 +4,6 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rustls_platform_verifier::ConfigVerifierExt;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
@@ -41,7 +40,7 @@ pub async fn connect(cfg: &TunnelConfig) -> Result<Tunnel, TunnelError> {
         .await
         .map_err(net_err)?;
     let _ = tcp.set_nodelay(true);
-    let tls = rustls::ClientConfig::with_platform_verifier().map_err(net_err)?;
+    let tls = pvpn_auth::tls_config();
     let name = rustls::pki_types::ServerName::try_from(host).map_err(net_err)?;
     let stream = tokio_rustls::TlsConnector::from(Arc::new(tls))
         .connect(name, tcp)

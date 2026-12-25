@@ -12,6 +12,7 @@ default-run = "better-postech-vpn"
 [lib]
 name = "better_vpn"
 path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
 name = "better-postech-vpn"
@@ -32,5 +33,11 @@ tracing-subscriber.workspace = true
 url.workspace = true
 tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
-tauri-plugin-single-instance = "2"
 sys-locale = "0.3"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+pvpn-tunnel.workspace = true
+libc = "0.2"

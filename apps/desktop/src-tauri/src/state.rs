@@ -3,14 +3,11 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
-use pvpn_client::service::ServiceClient;
 use pvpn_core::config::{AppearanceConfig, Config, ConnectionConfig, Language, RoutingMode};
-use pvpn_core::ipc::Explanation;
 use pvpn_core::policy::{RoutingPolicy, RoutingSpec, RuleConflict};
 use pvpn_core::rules::{RuleAction, RuleKind, RuleOrigin};
-use pvpn_core::state::{AppError, ConnState, DaemonStatus, ErrorCode};
+use pvpn_core::state::{AppError, ConnState, DaemonStatus};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -19,6 +16,7 @@ use crate::auth::AuthSession;
 /// Whether the privileged network service can be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(mobile, allow(dead_code))]
 pub enum ServiceState {
     Checking,
     Available,
@@ -84,12 +82,15 @@ impl AppState {
 
     /// A line for the diagnostics report. Never pass secrets here.
     pub fn log(&self, line: impl Into<String>) {
+        let line = line.into();
+        #[cfg(target_os = "android")]
+        android_log(&line);
         let mut l = self.log.lock().expect("log");
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        l.push_back(format!("[{now}] {}", line.into()));
+        l.push_back(format!("[{now}] {line}"));
         while l.len() > 200 {
             l.pop_front();
         }
@@ -157,6 +158,8 @@ pub struct Snapshot {
 
 pub const PLATFORM: &str = if cfg!(target_os = "macos") {
     "macos"
+} else if cfg!(target_os = "android") {
+    "android"
 } else if cfg!(windows) {
     "windows"
 } else {
@@ -205,6 +208,7 @@ pub fn snapshot(state: &AppState) -> Snapshot {
 pub fn emit(app: &AppHandle) {
     let state = app.state::<AppState>();
     let snap = snapshot(&state);
+    #[cfg(desktop)]
     crate::tray::update(app, &snap);
     let _ = app.emit("snapshot", snap);
 }
@@ -222,7 +226,7 @@ pub async fn commit_config(app: &AppHandle, cfg: Config) -> Result<(), AppError>
     let state = app.state::<AppState>();
     if state.service() == ServiceState::Available {
         // Routing changes apply without reconnecting.
-        let r = async { ServiceClient::connect().await?.update_routing(spec).await }.await;
+        let r = crate::backend::update_routing(app, spec).await;
         if let Err(e) = r {
             state.log(format!("routing update: {e}"));
             return Err(e);
@@ -232,7 +236,11 @@ pub async fn commit_config(app: &AppHandle, cfg: Config) -> Result<(), AppError>
 }
 
 /// Keeps a subscription to the network service and mirrors its status.
+#[cfg(desktop)]
 pub fn start_monitor(app: AppHandle) {
+    use pvpn_client::service::ServiceClient;
+    use pvpn_core::state::ErrorCode;
+    use std::time::Duration;
     tauri::async_runtime::spawn(async move {
         let mut last = ServiceState::Checking;
         loop {
@@ -284,6 +292,7 @@ pub fn start_monitor(app: AppHandle) {
     });
 }
 
+#[cfg(desktop)]
 fn set_service(app: &AppHandle, s: ServiceState, last: &mut ServiceState) {
     if *last == s {
         return;
@@ -374,7 +383,7 @@ pub async fn diagnostics_text(app: &AppHandle) -> String {
         }
     }
     if snap.service == ServiceState::Available {
-        match async { ServiceClient::connect().await?.diagnostics().await }.await {
+        match crate::backend::diagnostics(app).await {
             Ok(d) => {
                 line(format!("Service: {} ({})", d.service_version, d.platform));
                 line(format!(
@@ -418,6 +427,21 @@ pub async fn diagnostics_text(app: &AppHandle) -> String {
     out
 }
 
-pub async fn explain(target: String) -> Result<Explanation, AppError> {
-    ServiceClient::connect().await?.explain(&target).await
+/// Copies a diagnostics line to logcat.
+#[cfg(target_os = "android")]
+fn android_log(line: &str) {
+    use std::ffi::CString;
+    #[link(name = "log")]
+    unsafe extern "C" {
+        fn __android_log_write(
+            prio: std::ffi::c_int,
+            tag: *const std::ffi::c_char,
+            text: *const std::ffi::c_char,
+        ) -> std::ffi::c_int;
+    }
+    const INFO: std::ffi::c_int = 4;
+    if let Ok(text) = CString::new(line) {
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        unsafe { __android_log_write(INFO, c"pvpn".as_ptr(), text.as_ptr()) };
+    }
 }

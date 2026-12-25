@@ -36,7 +36,7 @@ pub struct TunnelConfig {
 }
 
 pub async fn fetch(base: &Url, cookie: &Secret) -> Result<TunnelConfig, TunnelError> {
-    let client = reqwest::Client::builder()
+    let client = pvpn_auth::http_client()
         .redirect(Policy::none())
         .timeout(Duration::from_secs(20))
         .https_only(base.scheme() == "https")

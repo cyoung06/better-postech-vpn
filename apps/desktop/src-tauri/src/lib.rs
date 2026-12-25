@@ -1,21 +1,26 @@
-//! Better POSTECH VPN desktop application.
+//! Better POSTECH VPN application (desktop and Android).
 
 mod auth;
+mod backend;
 mod commands;
+#[cfg(mobile)]
+mod mobile;
+#[cfg(desktop)]
 mod service_setup;
 mod state;
+#[cfg(desktop)]
 mod tray;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use pvpn_client::service::ServiceClient;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager};
 
 use state::AppState;
 
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
+        #[cfg(desktop)]
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -32,19 +37,14 @@ pub async fn quit(app: &AppHandle) {
     let state = st.conn_state();
     if state.is_active() || state.is_busy() {
         let stop = async {
-            if let Ok(mut c) = ServiceClient::connect().await {
-                let _ = c.disconnect().await;
-                // Wait until the service reports the session is gone.
-                if let Ok(mut c) = ServiceClient::connect().await {
-                    for _ in 0..40 {
-                        match c.status().await {
-                            Ok(s) if s.state.is_active() || s.state.is_busy() => {
-                                tokio::time::sleep(Duration::from_millis(200)).await
-                            }
-                            _ => break,
-                        }
-                    }
+            let _ = backend::disconnect(app).await;
+            // Wait until the session is gone.
+            for _ in 0..40 {
+                let s = app.state::<AppState>().conn_state();
+                if !(s.is_active() || s.is_busy()) {
+                    break;
                 }
+                tokio::time::sleep(Duration::from_millis(200)).await;
             }
         };
         let _ = tokio::time::timeout(Duration::from_secs(10), stop).await;
@@ -52,6 +52,7 @@ pub async fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -59,10 +60,14 @@ pub fn run() {
                 .unwrap_or_else(|_| "warn".into()),
         )
         .init();
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main(app)
-        }))
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        show_main(app)
+    }));
+    #[cfg(mobile)]
+    let builder = builder.plugin(mobile::plugin());
+    let builder = builder
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::load())
         .invoke_handler(tauri::generate_handler![
@@ -89,13 +94,16 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            // Android reads its store once the app has started (see mobile.rs).
+            #[cfg(desktop)]
             app.state::<AppState>().refresh_saved_password();
+            #[cfg(desktop)]
             if let Err(e) = tray::create(&handle) {
                 // The app works without a tray; closing the window then quits.
                 app.state::<AppState>()
                     .log(format!("tray unavailable: {e}"));
             }
-            state::start_monitor(handle.clone());
+            backend::start(handle.clone());
             // The UI shows the window after its first render; this is a fallback.
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(1500)).await;
@@ -106,33 +114,34 @@ pub fn run() {
                 }
             });
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            if window.label() != "main" {
+        });
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        use tauri::WindowEvent;
+        if window.label() != "main" {
+            return;
+        }
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            let app = window.app_handle();
+            let st = app.state::<AppState>();
+            if st.quitting.load(Ordering::SeqCst) {
                 return;
             }
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let app = window.app_handle();
-                let st = app.state::<AppState>();
-                if st.quitting.load(Ordering::SeqCst) {
-                    return;
-                }
-                if st.config().connection.minimize_to_tray
-                    && st.tray_available.load(Ordering::SeqCst)
-                {
-                    api.prevent_close();
-                    let _ = window.hide();
-                } else {
-                    api.prevent_close();
-                    let app = app.clone();
-                    tauri::async_runtime::spawn(async move { quit(&app).await });
-                }
+            if st.config().connection.minimize_to_tray && st.tray_available.load(Ordering::SeqCst) {
+                api.prevent_close();
+                let _ = window.hide();
+            } else {
+                api.prevent_close();
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { quit(&app).await });
             }
-        })
+        }
+    });
+    let app = builder
         .build(tauri::generate_context!())
         .expect("failed to start Better VPN");
     app.run(|app, event| {
-        if let RunEvent::ExitRequested { api, code, .. } = event {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
             // Exits not initiated by `quit` (for example from the OS) still
             // end the VPN session first.
             if code.is_none() && !app.state::<AppState>().quitting.load(Ordering::SeqCst) {

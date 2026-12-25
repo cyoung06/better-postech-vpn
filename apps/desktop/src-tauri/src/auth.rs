@@ -11,7 +11,6 @@ use std::sync::atomic::Ordering;
 
 use pvpn_auth::{AuthClient, AuthPrompt, AuthStep, BrowserReason, FieldKind, FieldRole, FormKind};
 use pvpn_client::login::{LoginInput, autofill, mfa_method_label};
-use pvpn_client::service::ServiceClient;
 use pvpn_core::ipc::{ConnectRequest, Secret};
 use pvpn_core::policy::RoutingSpec;
 use pvpn_core::state::{AppError, ErrorCode};
@@ -394,7 +393,7 @@ async fn connect_service(app: &AppHandle, cookie: Secret) -> Result<(), AppError
         auto_reconnect: cfg.connection.auto_reconnect,
         username: cfg.account.username.clone(),
     };
-    ServiceClient::connect().await?.connect_vpn(req).await?;
+    crate::backend::connect_vpn(app, req).await?;
     st.log("session handed to the network service");
     Ok(())
 }
