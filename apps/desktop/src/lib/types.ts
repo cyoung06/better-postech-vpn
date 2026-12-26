@@ -132,6 +132,28 @@ export type AuthOutcome =
   | ({ type: "prompt" } & PromptView)
   | { type: "browser"; reason: "enrollment" | "unsupported_page"; url: string };
 
+export interface NativePrompt {
+  title: string;
+  subtitle: string;
+  message: string | null;
+  error: string | null;
+  fields: {
+    name: string;
+    kind: FieldView["kind"];
+    content: "username" | "password" | "otp" | null;
+    label: string;
+    value: string | null;
+    options: { value: string; label: string }[];
+  }[];
+  submit: string;
+  cancel: string;
+  remember_label: string | null;
+  remember: boolean;
+  browser_label: string | null;
+}
+
+export type NativeAnswer = { type: "submit"; values: Record<string, string>; remember: boolean } | { type: "cancel" } | { type: "browser" } | { type: "closed" };
+
 export interface RuleCheck {
   value: string | null;
   kind: RuleKind | null;

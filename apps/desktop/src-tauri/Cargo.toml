@@ -41,3 +41,36 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(target_os = "android")'.dependencies]
 pvpn-tunnel.workspace = true
 libc = "0.2"
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSObject", "NSString"] }
+objc2-app-kit = { version = "0.3", features = [
+  "block2",
+  "NSAlert",
+  "NSApplication",
+  "NSButton",
+  "NSControl",
+  "NSLayoutAnchor",
+  "NSLayoutConstraint",
+  "NSMenu",
+  "NSPopUpButton",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSSecureTextField",
+  "NSStackView",
+  "NSText",
+  "NSTextContent",
+  "NSTextField",
+  "NSUserInterfaceLayout",
+  "NSView",
+  "NSWindow",
+  "NSCell",
+  "NSActionCell",
+  "NSButtonCell",
+  "NSPanel",
+  "NSGraphics",
+  "NSProgressIndicator",
+  "NSColor",
+  "NSFont",
+] }

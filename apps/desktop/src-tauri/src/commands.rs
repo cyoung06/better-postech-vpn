@@ -292,3 +292,16 @@ pub async fn install_service(app: AppHandle) -> Result<(), AppError> {
 pub async fn quit(app: AppHandle) {
     crate::quit(&app).await
 }
+
+#[tauri::command]
+pub async fn auth_native_prompt(
+    app: AppHandle,
+    prompt: crate::native_prompt::NativePrompt,
+) -> Result<crate::native_prompt::NativeAnswer, AppError> {
+    crate::native_prompt::show(&app, prompt).await
+}
+
+#[tauri::command]
+pub fn auth_native_close(app: AppHandle) {
+    crate::native_prompt::close(&app)
+}
