@@ -3390,12 +3390,14 @@ dependencies = [
  "pvpn-client",
  "pvpn-core",
  "pvpn-daemon",
+ "pvpn-tunnel",
  "rpassword",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
  "windows-service",
 ]
 
@@ -3448,6 +3450,23 @@ dependencies = [
  "tokio",
  "tracing",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "pvpn-tunnel"
+version = "1.0.0"
+dependencies = [
+ "pvpn-core",
+ "quick-xml",
+ "rand 0.10.4",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "url",
 ]
 
 [[package]]

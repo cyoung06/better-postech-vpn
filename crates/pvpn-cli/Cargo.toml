@@ -17,6 +17,7 @@ pvpn-core = { workspace = true, features = ["transport"] }
 pvpn-auth.workspace = true
 pvpn-client.workspace = true
 pvpn-daemon.workspace = true
+pvpn-tunnel.workspace = true
 anyhow.workspace = true
 clap = { version = "4.6", features = ["derive", "env"] }
 rpassword = "7.5"
@@ -25,6 +26,7 @@ serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+url.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.30", features = ["user"] }

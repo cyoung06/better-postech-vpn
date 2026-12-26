@@ -1,0 +1,25 @@
+[package]
+name = "pvpn-tunnel"
+description = "F5 SSL VPN tunnel (PPP over TLS) for Better POSTECH VPN"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+pvpn-core.workspace = true
+quick-xml = "0.42"
+rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["default-tls"] }
+rustls = { version = "0.23", default-features = false }
+rustls-platform-verifier = "0.7"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls = { version = "0.26", default-features = false }
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full", "test-util"] }

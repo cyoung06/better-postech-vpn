@@ -131,6 +131,13 @@ enum Cmd {
     /// Internal: OpenConnect script hook.
     #[command(hide = true)]
     Hook,
+    /// Experimental: sign in and negotiate the built-in tunnel without
+    /// routing any traffic, then print what the server assigned.
+    #[command(hide = true)]
+    TunnelProbe {
+        #[arg(short, long)]
+        user: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -453,6 +460,7 @@ async fn run(cli: Cli) -> Result<i32> {
             Ok(0)
         }
         Cmd::Hook => Ok(pvpn_daemon::hook::hook_main().await),
+        Cmd::TunnelProbe { user } => tunnel_probe(user).await,
     }
 }
 
@@ -555,60 +563,8 @@ async fn connect(
         otp: None,
     };
 
-    eprintln!("Signing in to {} ...", pvpn_core::OFFICIAL_SERVER_HOST);
-    let auth = AuthClient::new().map_err(AppError::from)?;
-    let mut step = auth.start().await.map_err(AppError::from)?;
-    let cookie = loop {
-        match step {
-            AuthStep::Success { session_cookie } => break session_cookie,
-            AuthStep::BrowserRequired { url, .. } => {
-                eprintln!("The server requires a step that must be completed in a web browser");
-                eprintln!(
-                    "(for example, authenticator app registration). Open {url}, finish it, then run `pvpn connect` again."
-                );
-                return Ok(4);
-            }
-            AuthStep::Prompt(prompt) => {
-                if let Some(err) = &prompt.error {
-                    let msg = output::describe_error(&AppError::new(
-                        err.code,
-                        err.server_message.clone().unwrap_or_default(),
-                    ));
-                    if !std::io::stdin().is_terminal() {
-                        bail!("{msg}");
-                    }
-                    eprintln!("{msg}");
-                    // Ask again for what was rejected.
-                    match err.code {
-                        ErrorCode::InvalidCredentials => input.password = None,
-                        _ => input.otp = None,
-                    }
-                }
-                if let Some(t) = prompt
-                    .title
-                    .as_deref()
-                    .filter(|_| prompt.kind != pvpn_auth::FormKind::Logon)
-                {
-                    eprintln!("{t}");
-                }
-                if let Some(m) = prompt.message.as_deref() {
-                    eprintln!("{m}");
-                }
-                let (mut values, missing) = autofill(&prompt, &input);
-                for f in missing {
-                    let v = prompt_field(f)?;
-                    match f.role {
-                        FieldRole::Password => input.password = Some(v.clone()),
-                        FieldRole::MfaMethod => input.mfa_method = Some(v.clone()),
-                        _ => {}
-                    }
-                    values.insert(f.name.clone(), v);
-                }
-                // A code is single-use.
-                input.otp = None;
-                step = auth.submit(&values).await.map_err(AppError::from)?;
-            }
-        }
+    let Some(cookie) = sign_in(&mut input).await? else {
+        return Ok(4);
     };
 
     cfg.account.username = Some(username.clone());
@@ -785,5 +741,112 @@ async fn account(cmd: AccountCmd) -> Result<i32> {
             println!("Signed out");
         }
     }
+    Ok(0)
+}
+
+/// Signs in with HEMOS, prompting for what is missing. `None` when the server
+/// requires a step that must be done in a web browser.
+async fn sign_in(input: &mut LoginInput) -> Result<Option<pvpn_core::ipc::Secret>> {
+    eprintln!("Signing in to {} ...", pvpn_core::OFFICIAL_SERVER_HOST);
+    let auth = AuthClient::new().map_err(AppError::from)?;
+    let mut step = auth.start().await.map_err(AppError::from)?;
+    let cookie = loop {
+        match step {
+            AuthStep::Success { session_cookie } => break session_cookie,
+            AuthStep::BrowserRequired { url, .. } => {
+                eprintln!("The server requires a step that must be completed in a web browser");
+                eprintln!(
+                    "(for example, authenticator app registration). Open {url}, finish it, then run `pvpn connect` again."
+                );
+                return Ok(None);
+            }
+            AuthStep::Prompt(prompt) => {
+                if let Some(err) = &prompt.error {
+                    let msg = output::describe_error(&AppError::new(
+                        err.code,
+                        err.server_message.clone().unwrap_or_default(),
+                    ));
+                    if !std::io::stdin().is_terminal() {
+                        bail!("{msg}");
+                    }
+                    eprintln!("{msg}");
+                    // Ask again for what was rejected.
+                    match err.code {
+                        ErrorCode::InvalidCredentials => input.password = None,
+                        _ => input.otp = None,
+                    }
+                }
+                if let Some(t) = prompt
+                    .title
+                    .as_deref()
+                    .filter(|_| prompt.kind != pvpn_auth::FormKind::Logon)
+                {
+                    eprintln!("{t}");
+                }
+                if let Some(m) = prompt.message.as_deref() {
+                    eprintln!("{m}");
+                }
+                let (mut values, missing) = autofill(&prompt, input);
+                for f in missing {
+                    let v = prompt_field(f)?;
+                    match f.role {
+                        FieldRole::Password => input.password = Some(v.clone()),
+                        FieldRole::MfaMethod => input.mfa_method = Some(v.clone()),
+                        _ => {}
+                    }
+                    values.insert(f.name.clone(), v);
+                }
+                // A code is single-use.
+                input.otp = None;
+                step = auth.submit(&values).await.map_err(AppError::from)?;
+            }
+        }
+    };
+    Ok(Some(cookie))
+}
+
+async fn tunnel_probe(user: Option<String>) -> Result<i32> {
+    let cfg = pvpn_client::load_config()?;
+    let username = match user.or(cfg.account.username) {
+        Some(u) => u,
+        None => prompt_line("HEMOS ID")?,
+    };
+    let password = if cfg.account.remember_password {
+        pvpn_client::credentials::load_password(&username)
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+    let mut input = LoginInput {
+        username: Some(username),
+        password,
+        mfa_method: cfg.account.mfa_method,
+        otp: None,
+    };
+    let Some(cookie) = sign_in(&mut input).await? else {
+        return Ok(4);
+    };
+    let base = url::Url::parse(&format!("https://{}/", pvpn_core::OFFICIAL_SERVER_HOST))?;
+    let result = async {
+        let tc = pvpn_tunnel::config::fetch(&base, &cookie).await?;
+        println!("framing:  {:?}", tc.framing);
+        println!("ipv4/v6:  {}/{}", tc.ipv4, tc.ipv6);
+        println!("dns:      {:?}", tc.dns);
+        println!("search:   {:?}", tc.search_domains);
+        println!("include:  {:?}", tc.split_include);
+        println!("exclude:  {:?}", tc.split_exclude);
+        println!("default:  {}", tc.default_route);
+        let t = pvpn_tunnel::connect(&tc).await?;
+        println!("assigned: {:?}", t.negotiated());
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        let (in_tx, _in_rx) = tokio::sync::mpsc::channel(1);
+        drop(tx);
+        t.run(rx, in_tx).await
+    }
+    .await;
+    let _ = pvpn_auth::logout(&cookie).await;
+    result.map_err(AppError::from)?;
+    println!("tunnel negotiated and closed");
     Ok(0)
 }
