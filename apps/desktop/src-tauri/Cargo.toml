@@ -34,3 +34,37 @@ tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 sys-locale = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSObject", "NSString"] }
+objc2-app-kit = { version = "0.3", features = [
+  "block2",
+  "NSAlert",
+  "NSApplication",
+  "NSButton",
+  "NSControl",
+  "NSLayoutAnchor",
+  "NSLayoutConstraint",
+  "NSMenu",
+  "NSPopUpButton",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSSecureTextField",
+  "NSStackView",
+  "NSText",
+  "NSTextContent",
+  "NSTextField",
+  "NSUserInterfaceLayout",
+  "NSView",
+  "NSWindow",
+  "NSCell",
+  "NSActionCell",
+  "NSButtonCell",
+  "NSPanel",
+  "NSGraphics",
+  "NSProgressIndicator",
+  "NSColor",
+  "NSFont",
+] }

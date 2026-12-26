@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppError, AuthOutcome, Explanation, RoutingMode, RuleAction, RuleCheck, SettingsPatch, Snapshot } from "./types";
+import type { AppError, AuthOutcome, NativeAnswer, NativePrompt, Explanation, RoutingMode, RuleAction, RuleCheck, SettingsPatch, Snapshot } from "./types";
 
 /** Normalizes anything thrown by `invoke` into an AppError. */
 export function toAppError(e: unknown): AppError {
@@ -14,6 +14,8 @@ export const api = {
   authSubmit: (values: Record<string, string>, remember: boolean) => invoke<AuthOutcome>("auth_submit", { submission: { values, remember } }),
   authCancel: () => invoke<void>("auth_cancel"),
   authOpenBrowser: (url: string) => invoke<void>("auth_open_browser", { url }),
+  authNativePrompt: (prompt: NativePrompt) => invoke<NativeAnswer>("auth_native_prompt", { prompt }),
+  authNativeClose: () => invoke<void>("auth_native_close"),
   disconnect: () => invoke<void>("disconnect"),
   setMode: (mode: RoutingMode) => invoke<void>("set_mode", { mode }),
   setRuleEnabled: (id: string, enabled: boolean) => invoke<void>("set_rule_enabled", { id, enabled }),

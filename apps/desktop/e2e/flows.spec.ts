@@ -193,3 +193,12 @@ test("keyboard: power button and settings are reachable with Tab", async ({ page
   await expect(page.getByTestId("auth-dialog")).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
 });
+
+test("macOS: falls back to the in-app form when the native sheet is unavailable", async ({ page }) => {
+  await page.goto("/?scenario=first-launch&lang=en&platform=macos");
+  await page.getByRole("button", { name: "Install" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const dialog = page.getByTestId("auth-dialog");
+  await expect(dialog.getByRole("heading", { name: "Connect to POSTECH" })).toBeVisible();
+  await expect(dialog.getByLabel("HEMOS ID")).toBeVisible();
+});
