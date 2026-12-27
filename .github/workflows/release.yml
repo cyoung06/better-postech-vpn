@@ -201,6 +201,8 @@ jobs:
   # The release is created by the desktop builds, so attach the APK after them.
   android-attach:
     needs: [build, android]
+    # Attach even if a desktop build failed, like the other platforms' assets.
+    if: ${{ !cancelled() && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
