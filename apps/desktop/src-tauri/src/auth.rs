@@ -15,7 +15,10 @@ use pvpn_core::ipc::{ConnectRequest, Secret};
 use pvpn_core::policy::RoutingSpec;
 use pvpn_core::state::{AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
+#[cfg(desktop)]
+use tauri::Emitter;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::state::{self, AppState, ServiceState};
 
@@ -281,6 +284,7 @@ pub async fn submit(app: &AppHandle, sub: AuthSubmission) -> Result<AuthOutcome,
 pub async fn cancel(app: &AppHandle) {
     let st = app.state::<AppState>();
     st.auth.lock().await.take();
+    st.browser_signin.lock().expect("browser").take();
     if let Some(w) = app.get_webview_window("signin") {
         let _ = w.close();
     }
@@ -467,4 +471,63 @@ pub fn open_browser(app: &AppHandle, url: String) -> Result<(), AppError> {
         .build()
         .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?;
     Ok(())
+}
+
+const BROWSER_SIGNIN_WINDOW: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+/// Opens the official logon page in the system browser. Its VPN link comes
+/// back through [`handle_launch_link`].
+pub fn open_system_browser(app: &AppHandle) -> Result<(), AppError> {
+    require_service(app)?;
+    let st = app.state::<AppState>();
+    let url = format!("https://{}/", pvpn_core::OFFICIAL_SERVER_HOST);
+    *st.browser_signin.lock().expect("browser") = Some(std::time::Instant::now());
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))?;
+    Ok(())
+}
+
+/// Connects with the session from an `f5-vpn://` launch link. Only accepted
+/// for the official server, shortly after a browser sign-in started here.
+#[cfg(desktop)]
+pub fn handle_launch_link(app: &AppHandle, url: url::Url) {
+    if url.scheme() != "f5-vpn" {
+        return;
+    }
+    let st = app.state::<AppState>();
+    let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    if params.get("server").map(String::as_str) != Some(pvpn_core::OFFICIAL_SERVER_HOST) {
+        return;
+    }
+    let started = st.browser_signin.lock().expect("browser").take();
+    if !started.is_some_and(|t| t.elapsed() < BROWSER_SIGNIN_WINDOW) {
+        return;
+    }
+    crate::show_main(app);
+    let Some(otc) = params.get("otc").cloned() else {
+        let e = AppError::new(
+            ErrorCode::ProtocolMismatch,
+            "launch link has no one-time code",
+        );
+        let _ = app.emit("browser-signin-error", e);
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        app.state::<AppState>().auth.lock().await.take();
+        if let Some(w) = app.get_webview_window("signin") {
+            let _ = w.close();
+        }
+        set_authenticating(&app, true);
+        let result = match pvpn_auth::session_from_otc(&otc).await {
+            Ok(cookie) => connect_service(&app, cookie).await,
+            Err(e) => Err(e.into()),
+        };
+        set_authenticating(&app, false);
+        if let Err(e) = result {
+            app.state::<AppState>().log(format!("browser sign-in: {e}"));
+            let _ = app.emit("browser-signin-error", e);
+        }
+    });
 }

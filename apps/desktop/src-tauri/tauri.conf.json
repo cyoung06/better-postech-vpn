@@ -54,5 +54,8 @@
         "installerHooks": "./installer-hooks.nsh"
       }
     }
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["f5-vpn"] } }
   }
 }

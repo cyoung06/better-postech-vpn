@@ -29,6 +29,7 @@ const ko = {
   "main.install": "설치",
   "main.installing": "설치 중…",
   "main.browserPending": "열린 창에서 로그인을 완료하세요.",
+  "main.browserPendingSystem": "브라우저에서 로그인한 뒤 VPN 연결을 누르세요.",
 
   "auth.title": "POSTECH 연결",
   "auth.challengeTitle": "추가 인증",
@@ -47,7 +48,7 @@ const ko = {
   "auth.browserTitle": "공식 페이지에서 계속",
   "auth.browserEnrollment": "인증 앱 등록은 공식 POSTECH VPN 페이지에서 진행해야 합니다. 완료되면 자동으로 연결됩니다.",
   "auth.browserUnsupported": "서버가 이 앱에서 표시할 수 없는 단계를 요청했습니다. 공식 페이지에서 계속하면 완료 후 자동으로 연결됩니다.",
-  "auth.browserManual": "공식 POSTECH VPN 페이지에서 로그인하면 2차 인증까지 끝낸 뒤 자동으로 연결됩니다.",
+  "auth.browserManual": "브라우저에서 공식 POSTECH VPN 페이지에 로그인한 뒤 VPN 연결 링크를 누르고, Better POSTECH VPN을 열도록 허용하세요. 그러면 자동으로 연결됩니다.",
   "auth.openPage": "공식 페이지 열기",
   "auth.openOfficial": "공식 페이지에서 로그인",
 
@@ -195,6 +196,7 @@ const en: Record<MessageKey, string> = {
   "main.install": "Install",
   "main.installing": "Installing…",
   "main.browserPending": "Finish signing in in the opened window.",
+  "main.browserPendingSystem": "Sign in in your browser, then click the VPN link.",
 
   "auth.title": "Connect to POSTECH",
   "auth.challengeTitle": "Verification",
@@ -213,7 +215,7 @@ const en: Record<MessageKey, string> = {
   "auth.browserTitle": "Continue on the official page",
   "auth.browserEnrollment": "Authenticator app registration has to be done on the official POSTECH VPN page. You'll be connected automatically when it's done.",
   "auth.browserUnsupported": "The server asked for a step this app can't show. Continue on the official page and you'll be connected automatically when it's done.",
-  "auth.browserManual": "Sign in on the official POSTECH VPN page — including any second factor — and you'll be connected automatically.",
+  "auth.browserManual": "Sign in on the official POSTECH VPN page in your browser, then click its VPN link and allow it to open Better POSTECH VPN. You'll be connected automatically.",
   "auth.openPage": "Open official page",
   "auth.openOfficial": "Sign in on the official page",
 

@@ -365,6 +365,7 @@ export function installMockBackend(params: URLSearchParams) {
           throw err("internal", "native sign-in is not available in the preview");
         case "auth_native_close":
           return null;
+        case "auth_open_system_browser":
         case "auth_open_browser":
           return null;
         case "disconnect":

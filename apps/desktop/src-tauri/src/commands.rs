@@ -45,6 +45,11 @@ pub async fn auth_open_browser(app: AppHandle, url: String) -> Result<(), AppErr
 }
 
 #[tauri::command]
+pub fn auth_open_system_browser(app: AppHandle) -> Result<(), AppError> {
+    auth::open_system_browser(&app)
+}
+
+#[tauri::command]
 pub async fn disconnect(app: AppHandle) -> Result<(), AppError> {
     auth::cancel(&app).await;
     crate::backend::disconnect(&app).await

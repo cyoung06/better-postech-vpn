@@ -14,6 +14,7 @@ export const api = {
   authSubmit: (values: Record<string, string>, remember: boolean) => invoke<AuthOutcome>("auth_submit", { submission: { values, remember } }),
   authCancel: () => invoke<void>("auth_cancel"),
   authOpenBrowser: (url: string) => invoke<void>("auth_open_browser", { url }),
+  authOpenSystemBrowser: () => invoke<void>("auth_open_system_browser"),
   authNativePrompt: (prompt: NativePrompt) => invoke<NativeAnswer>("auth_native_prompt", { prompt }),
   authNativeClose: () => invoke<void>("auth_native_close"),
   disconnect: () => invoke<void>("disconnect"),
@@ -35,6 +36,10 @@ export const api = {
 
 export function onSnapshot(cb: (s: Snapshot) => void): Promise<UnlistenFn> {
   return listen<Snapshot>("snapshot", (e) => cb(e.payload));
+}
+
+export function onBrowserSignInError(cb: (e: AppError) => void): Promise<UnlistenFn> {
+  return listen<AppError>("browser-signin-error", (e) => cb(e.payload));
 }
 
 export function onTrayConnect(cb: () => void): Promise<UnlistenFn> {

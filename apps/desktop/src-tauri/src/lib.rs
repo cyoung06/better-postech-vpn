@@ -63,9 +63,11 @@ pub fn run() {
         .init();
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        show_main(app)
-    }));
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
+        .plugin(tauri_plugin_deep_link::init());
     #[cfg(mobile)]
     let builder = builder.plugin(mobile::plugin());
     let builder = builder
@@ -77,6 +79,7 @@ pub fn run() {
             commands::auth_submit,
             commands::auth_cancel,
             commands::auth_open_browser,
+            commands::auth_open_system_browser,
             commands::auth_native_prompt,
             commands::auth_native_close,
             commands::disconnect,
@@ -100,6 +103,22 @@ pub fn run() {
             // Android reads its store once the app has started (see mobile.rs).
             #[cfg(desktop)]
             app.state::<AppState>().refresh_saved_password();
+            #[cfg(desktop)]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                // Installers register the scheme; dev builds and AppImages,
+                // which have no installer, register it at run time.
+                #[cfg(any(windows, target_os = "linux"))]
+                if cfg!(debug_assertions) || std::env::var_os("APPIMAGE").is_some() {
+                    let _ = app.deep_link().register_all();
+                }
+                let h = handle.clone();
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        auth::handle_launch_link(&h, url);
+                    }
+                });
+            }
             #[cfg(desktop)]
             if let Err(e) = tray::create(&handle) {
                 // The app works without a tray; closing the window then quits.
