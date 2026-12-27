@@ -146,7 +146,7 @@ jobs:
         run: echo "present=$([ -n "$KEYSTORE" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   android:
-    needs: [build, android-key]
+    needs: android-key
     if: needs.android-key.outputs.present == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -172,9 +172,8 @@ jobs:
         with:
           key: android
 
-      - name: Build, sign and attach the APK
+      - name: Build and sign the APK
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -193,4 +192,22 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --key-pass env:ANDROID_KEY_PASSWORD "$out"
-          gh release upload "$tag" "$out" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: Better.POSTECH.VPN_*_arm64.apk
+
+  # The release is created by the desktop builds, so attach the APK after them.
+  android-attach:
+    needs: [build, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.tag || github.ref_name }}" Better.POSTECH.VPN_*_arm64.apk \
+            --clobber --repo "$GITHUB_REPOSITORY"
