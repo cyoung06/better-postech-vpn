@@ -26,7 +26,6 @@ function detectOS(): OS | null {
 }
 
 type Asset = { name: string; browser_download_url: string };
-type Release = { draft: boolean; prerelease: boolean; assets: Asset[] };
 
 /** Pick the installer for the detected OS from a release's assets. */
 function pickInstaller(os: OS, assets: Asset[]): Asset | undefined {
@@ -39,9 +38,8 @@ function pickInstaller(os: OS, assets: Asset[]): Asset | undefined {
 
 /**
  * Download control that links straight to the installer for the visitor's
- * platform, from the newest release that has one. Desktop skips pre-releases;
- * Android, which so far ships only in pre-releases, does not. Until the
- * platform is known (or if the lookup fails), it links to the releases page.
+ * platform, resolved from the latest GitHub release. Until the platform is
+ * known (or if the lookup fails), it falls back to the releases page.
  */
 export function DownloadButton({ className, children }: { className?: string; children?: React.ReactNode }) {
   const [os, setOS] = React.useState<OS | null>(null);
@@ -52,20 +50,14 @@ export function DownloadButton({ className, children }: { className?: string; ch
     if (!detected) return;
     setOS(detected);
     const controller = new AbortController();
-    fetch(`https://api.github.com/repos/${REPO_URL.split("github.com/")[1]}/releases?per_page=20`, {
+    fetch(`https://api.github.com/repos/${REPO_URL.split("github.com/")[1]}/releases/latest`, {
       headers: { Accept: "application/vnd.github+json" },
       signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((releases: Release[]) => {
-        for (const r of releases) {
-          if (r.draft || (r.prerelease && detected !== "android")) continue;
-          const asset = pickInstaller(detected, r.assets ?? []);
-          if (asset) {
-            setHref(asset.browser_download_url);
-            return;
-          }
-        }
+      .then((release: { assets?: Asset[] }) => {
+        const asset = pickInstaller(detected, release.assets ?? []);
+        if (asset) setHref(asset.browser_download_url);
       })
       .catch(() => {
         /* keep the releases-page fallback */
