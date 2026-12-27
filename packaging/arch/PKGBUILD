@@ -1,7 +1,7 @@
 # Repackages the release .deb for Arch Linux. The release workflow sets
 # pkgver and the checksum; to build by hand, set them to a published release.
 pkgname=better-postech-vpn
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Unofficial split-tunneling client for the POSTECH VPN"
 arch=('x86_64')
