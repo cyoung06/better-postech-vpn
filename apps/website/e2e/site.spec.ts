@@ -9,6 +9,8 @@ function trackExternal(page: Page) {
   const external: string[] = [];
   page.on("request", (req) => {
     const url = new URL(req.url());
+    // The download button looks up the project's releases on GitHub.
+    if (url.hostname === "api.github.com" && url.pathname.startsWith("/repos/franknoh/better-postech-vpn/")) return;
     if (url.hostname !== "127.0.0.1" && url.protocol !== "data:") external.push(req.url());
   });
   return external;

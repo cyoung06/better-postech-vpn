@@ -4,7 +4,7 @@ import { H2, InlineCode, P, PageHeader } from "@/components/prose";
 
 export const metadata: Metadata = {
   title: "소스에서 빌드하기",
-  description: "Better POSTECH VPN 데스크톱 앱과 pvpn CLI를 소스 코드에서 빌드하는 방법",
+  description: "Better POSTECH VPN 데스크톱 앱, Android 앱, pvpn CLI를 소스 코드에서 빌드하는 방법",
 };
 
 const platforms: { name: string; items: string[]; command?: string[] }[] = [
@@ -29,7 +29,7 @@ export default function BuildPage() {
     <article className="container-page max-w-[760px]">
       <PageHeader
         title="소스에서 빌드하기"
-        description="아직 설치 파일은 배포하지 않습니다. 아래 순서대로 데스크톱 앱과 pvpn CLI를 직접 빌드할 수 있습니다."
+        description="설치 파일은 GitHub 릴리스에서 받을 수 있습니다. 직접 빌드하려면 아래 순서를 따르세요."
       />
 
       <H2>필요한 도구</H2>
@@ -44,7 +44,7 @@ export default function BuildPage() {
         </li>
         <li>
           <span className="font-medium">OpenConnect 9 이상</span>
-          <span className="text-muted-foreground"> — F5 프로토콜로 학교 VPN 서버에 연결하는 엔진입니다.</span>
+          <span className="text-muted-foreground"> — 데스크톱에서 F5 프로토콜로 학교 VPN 서버에 연결하는 엔진입니다. Android 앱에는 필요하지 않습니다.</span>
         </li>
       </ul>
 
@@ -71,9 +71,25 @@ export default function BuildPage() {
         lines={["# 의존성 설치", "pnpm install", "", "# 데스크톱 앱 (설치 파일은 apps/desktop/src-tauri/target/release/bundle)", "pnpm build:desktop", "", "# CLI만 빌드", "cargo build -p pvpn-cli --release"]}
       />
 
+      <H2>Android</H2>
+      <P>
+        Android SDK와 NDK, JDK 21이 필요합니다. Android 앱은 OpenConnect 대신 내장 Rust 터널을 쓰며, 별도의 네트워크 서비스 없이 Android의 VPN 기능으로 연결합니다.
+      </P>
+      <CodeBlock
+        className="mt-4"
+        label="Android 빌드 명령"
+        lines={[
+          "rustup target add aarch64-linux-android",
+          "export NDK_HOME=$ANDROID_HOME/ndk/<버전>",
+          "",
+          "# 디버그 APK (apps/desktop/src-tauri/gen/android/app/build/outputs/apk)",
+          "pnpm --filter @bpvpn/desktop tauri android build --debug --apk --target aarch64",
+        ]}
+      />
+
       <H2>네트워크 서비스</H2>
       <P>
-        라우팅과 DNS를 바꾸려면 관리자 권한이 필요합니다. 그래서 로그인은 사용자 권한의 앱이 처리하고, 네트워크 설정은 별도의 로컬 서비스가 맡습니다. 서비스가 실행 중이 아니면 앱에 네트워크 서비스를 사용할 수 없다는 안내가 표시됩니다.
+        데스크톱에서 라우팅과 DNS를 바꾸려면 관리자 권한이 필요합니다. 그래서 로그인은 사용자 권한의 앱이 처리하고, 네트워크 설정은 별도의 로컬 서비스가 맡습니다. 서비스가 실행 중이 아니면 앱에 네트워크 서비스를 사용할 수 없다는 안내가 표시됩니다.
       </P>
       <P>
         비밀번호와 세션 쿠키는 명령줄 인자로 전달하지 않습니다. 설정 파일은 사용자 설정 디렉터리의 <InlineCode>config.toml</InlineCode>에 저장됩니다.

@@ -49,12 +49,12 @@ const features = [
   {
     icon: ShieldCheck,
     title: "HEMOS 로그인",
-    body: "HEMOS 아이디와 비밀번호만으로 로그인합니다.",
+    body: "HEMOS 아이디와 비밀번호로 로그인합니다. 공식 로그인 페이지를 브라우저에서 열어, 쓰던 비밀번호 관리자로 로그인할 수도 있습니다.",
   },
   {
     icon: KeyRound,
     title: "운영체제 키체인",
-    body: "비밀번호는 기본적으로 저장하지 않습니다. 원할 때만 운영체제의 자격 증명 저장소에 보관합니다.",
+    body: "비밀번호는 기본적으로 저장하지 않습니다. 원할 때만 운영체제의 자격 증명 저장소에 보관하며, Android에서는 Keystore 키로 암호화합니다.",
   },
   {
     icon: RefreshCw,
@@ -73,8 +73,8 @@ const features = [
   },
   {
     icon: Laptop,
-    title: "Windows, macOS, Linux",
-    body: "Tauri와 Rust로 만든 가벼운 앱입니다. VPN 연결은 OpenConnect가 담당합니다.",
+    title: "Windows, macOS, Linux, Android",
+    body: "Tauri와 Rust로 만든 가벼운 앱입니다. VPN 연결은 데스크톱에서는 OpenConnect가, Android에서는 내장 Rust 터널이 담당합니다.",
   },
 ];
 
@@ -92,7 +92,7 @@ const privacy = [
   {
     icon: Split,
     title: "권한 분리",
-    body: "로그인은 사용자 권한의 앱에서 처리하고, 라우팅과 DNS 설정은 별도의 로컬 서비스가 맡습니다. 비밀번호와 세션 쿠키는 명령줄 인자로 전달하지 않습니다.",
+    body: "데스크톱에서는 로그인을 사용자 권한의 앱에서 처리하고, 라우팅과 DNS 설정은 별도의 로컬 서비스가 맡습니다. 비밀번호와 세션 쿠키는 명령줄 인자로 전달하지 않습니다.",
   },
   {
     icon: Waypoints,
@@ -108,15 +108,19 @@ const faq = [
   },
   {
     q: "어떤 서버에 연결되나요?",
-    a: "학교가 운영하는 기존 VPN 서버인 vpn.postech.ac.kr에만 연결합니다. 이 서버는 F5 BIG-IP APM을 사용하며, 이 앱은 OpenConnect의 F5 프로토콜 지원으로 같은 서버에 접속합니다.",
+    a: "학교가 운영하는 기존 VPN 서버인 vpn.postech.ac.kr에만 연결합니다. 이 서버는 F5 BIG-IP APM을 사용합니다. 데스크톱 앱은 OpenConnect의 F5 프로토콜 지원으로, Android 앱은 같은 프로토콜을 직접 구현한 내장 터널로 접속합니다.",
   },
   {
     q: "비밀번호는 어디에 저장되나요?",
-    a: "기본적으로 저장하지 않습니다. 로그인 창에서 비밀번호 기억을 선택한 경우에만 macOS 키체인, Windows 자격 증명 관리자, Linux Secret Service에 보관하며, 설정에서 언제든 지울 수 있습니다.",
+    a: "기본적으로 저장하지 않습니다. 로그인 창에서 비밀번호 기억을 선택한 경우에만 macOS 키체인, Windows 자격 증명 관리자, Linux Secret Service, Android Keystore에 보관하며, 설정에서 언제든 지울 수 있습니다.",
   },
   {
     q: "일부 사이트가 도메인 규칙대로 연결되지 않아요.",
     a: "브라우저가 DNS over HTTPS를 사용하면 시스템 DNS를 거치지 않아 도메인 규칙을 적용할 수 없습니다. 이때는 브라우저의 보안 DNS를 끄거나 CIDR 규칙을 사용하세요. 또한 CDN처럼 여러 도메인이 같은 IP를 공유하면 IP 단위로는 구분할 수 없어, 포함 규칙의 트래픽을 보호하는 쪽으로 처리하고 진단 화면에 표시합니다.",
+  },
+  {
+    q: "Android 앱은 무엇이 다른가요?",
+    a: "Android는 VPN 앱을 한 번에 하나만 켤 수 있어 Tailscale 같은 다른 VPN과 함께 쓸 수 없습니다. 연결된 동안에는 모든 DNS 조회가 학교 DNS 서버로 갑니다. 도메인 규칙은 연결할 때 한 번 주소로 바꿔 적용하므로 *.example.com 같은 와일드카드 규칙은 지원하지 않으며, 규칙을 바꾸면 다음 연결부터 적용됩니다.",
   },
   {
     q: "전체 터널은 언제 쓰나요?",
@@ -145,7 +149,7 @@ export default function HomePage() {
                 소스에서 빌드하기
               </Link>
             </div>
-            <p className="mt-5 text-xs text-muted-foreground">Windows · macOS · Linux · Apache-2.0</p>
+            <p className="mt-5 text-xs text-muted-foreground">Windows · macOS · Linux · Android · Apache-2.0</p>
           </div>
           <AppPreview className="mx-auto lg:mx-0" />
         </div>
@@ -171,8 +175,8 @@ export default function HomePage() {
             </ol>
             <p className="mt-5 text-[13px] leading-[21px] text-muted-foreground">
               <code className="font-mono text-[12.5px] text-foreground">*.postech.ac.kr</code>는 하위 도메인만 뜻합니다.{" "}
-              <code className="font-mono text-[12.5px] text-foreground">postech.ac.kr</code> 자체는 주소가 141.223.0.0/16에 속할 때 VPN을 사용합니다. 규칙을 바꾸면
-              재연결 없이 바로 적용됩니다.
+              <code className="font-mono text-[12.5px] text-foreground">postech.ac.kr</code> 자체는 주소가 141.223.0.0/16에 속할 때 VPN을 사용합니다. 데스크톱에서는
+              규칙을 바꾸면 재연결 없이 바로 적용됩니다.
             </p>
           </div>
           <div className="lg:pt-1">
