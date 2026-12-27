@@ -473,6 +473,7 @@ pub fn open_browser(app: &AppHandle, url: String) -> Result<(), AppError> {
     Ok(())
 }
 
+#[cfg(desktop)]
 const BROWSER_SIGNIN_WINDOW: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 /// Opens the official logon page in the system browser. Its VPN link comes

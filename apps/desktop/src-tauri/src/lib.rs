@@ -5,8 +5,8 @@ mod backend;
 mod commands;
 #[cfg(mobile)]
 mod mobile;
-#[cfg(desktop)]
 mod native_prompt;
+#[cfg(desktop)]
 mod service_setup;
 mod state;
 #[cfg(desktop)]
