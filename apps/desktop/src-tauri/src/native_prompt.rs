@@ -1,4 +1,6 @@
 //! Native sign-in sheet (macOS), so system AutoFill can fill the fields.
+// Elsewhere the commands only report that the sheet is unavailable.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::collections::HashMap;
 

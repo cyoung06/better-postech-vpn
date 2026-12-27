@@ -1,0 +1,43 @@
+name: CI Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Installs the toolchain pinned in rust-toolchain.toml.
+      - run: rustup target add aarch64-linux-android
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: android
+
+      - name: Build the debug APK
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          pnpm --filter @bpvpn/desktop tauri android build --debug --apk --target aarch64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: better-postech-vpn-android-debug
+          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
