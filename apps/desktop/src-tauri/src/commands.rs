@@ -1,7 +1,6 @@
 //! Commands invoked by the UI. Errors are `AppError` values that the UI
 //! localizes by code; details are only shown in diagnostics.
 
-use pvpn_client::service::ServiceClient;
 use pvpn_core::config::{Language, RoutingMode, Theme};
 use pvpn_core::ipc::Explanation;
 use pvpn_core::policy::{ConflictKind, RoutingPolicy};
@@ -53,7 +52,7 @@ pub fn auth_open_system_browser(app: AppHandle) -> Result<(), AppError> {
 #[tauri::command]
 pub async fn disconnect(app: AppHandle) -> Result<(), AppError> {
     auth::cancel(&app).await;
-    ServiceClient::connect().await?.disconnect().await
+    crate::backend::disconnect(&app).await
 }
 
 #[tauri::command]
@@ -254,10 +253,8 @@ pub async fn forget_password(app: AppHandle) -> Result<(), AppError> {
 pub async fn sign_out(app: AppHandle) -> Result<(), AppError> {
     auth::cancel(&app).await;
     let st = app.state::<AppState>();
-    if st.conn_state().is_active()
-        && let Ok(mut c) = ServiceClient::connect().await
-    {
-        let _ = c.disconnect().await;
+    if st.conn_state().is_active() {
+        let _ = crate::backend::disconnect(&app).await;
     }
     let mut cfg = st.config();
     if let Some(u) = &cfg.account.username
@@ -281,16 +278,35 @@ pub async fn diagnostics(app: AppHandle) -> String {
 }
 
 #[tauri::command]
-pub async fn explain(target: String) -> Result<Explanation, AppError> {
-    state::explain(target).await
+pub async fn explain(app: AppHandle, target: String) -> Result<Explanation, AppError> {
+    crate::backend::explain(&app, &target).await
 }
 
 #[tauri::command]
 pub async fn install_service(app: AppHandle) -> Result<(), AppError> {
-    crate::service_setup::install(&app).await
+    #[cfg(desktop)]
+    return crate::service_setup::install(&app).await;
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Ok(())
+    }
 }
 
 #[tauri::command]
 pub async fn quit(app: AppHandle) {
     crate::quit(&app).await
+}
+
+#[tauri::command]
+pub async fn auth_native_prompt(
+    app: AppHandle,
+    prompt: crate::native_prompt::NativePrompt,
+) -> Result<crate::native_prompt::NativeAnswer, AppError> {
+    crate::native_prompt::show(&app, prompt).await
+}
+
+#[tauri::command]
+pub fn auth_native_close(app: AppHandle) {
+    crate::native_prompt::close(&app)
 }

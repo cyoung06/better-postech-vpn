@@ -142,7 +142,7 @@ impl AuthClient {
     #[doc(hidden)]
     pub fn with_base_url(base: Url) -> Result<Self, AuthError> {
         let jar = Arc::new(Jar::default());
-        let http = reqwest::Client::builder()
+        let http = http_client()
             .cookie_provider(jar.clone())
             .redirect(Policy::limited(10))
             .connect_timeout(Duration::from_secs(10))
@@ -342,7 +342,7 @@ pub async fn logout(session_cookie: &Secret) -> Result<(), AuthError> {
         "https://{}/vdesk/hangup.php3?hangup_error=1",
         pvpn_core::OFFICIAL_SERVER_HOST
     );
-    let client = reqwest::Client::builder()
+    let client = http_client()
         .redirect(Policy::none())
         .timeout(Duration::from_secs(10))
         .https_only(true)
@@ -356,6 +356,36 @@ pub async fn logout(session_cookie: &Secret) -> Result<(), AuthError> {
         .await
         .map_err(net_err)?;
     Ok(())
+}
+
+/// TLS settings for the official server. Android uses bundled Mozilla roots;
+/// other platforms the OS verifier.
+pub fn tls_config() -> rustls::ClientConfig {
+    #[cfg(target_os = "android")]
+    {
+        let roots =
+            rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        use rustls_platform_verifier::ConfigVerifierExt;
+        rustls::ClientConfig::with_platform_verifier().expect("platform TLS verifier")
+    }
+}
+
+/// An HTTP client builder using [`tls_config`] where the default would not work.
+pub fn http_client() -> reqwest::ClientBuilder {
+    let b = reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    let b = b.tls_backend_preconfigured({
+        let mut c = tls_config();
+        c.alpn_protocols = vec![b"http/1.1".to_vec()];
+        c
+    });
+    b
 }
 
 /// Exchanges the one-time code (`otc`) from an `f5-vpn://` launch link for a
@@ -372,7 +402,7 @@ pub async fn session_from_otc_at(base: &Url, otc: &str) -> Result<Secret, AuthEr
     if otc.is_empty() || otc.len() > 256 || !otc.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(AuthError::Protocol("malformed one-time code".into()));
     }
-    let client = reqwest::Client::builder()
+    let client = http_client()
         .redirect(Policy::none())
         .timeout(Duration::from_secs(15))
         .https_only(base.scheme() == "https")

@@ -6,6 +6,7 @@ members = [
   "crates/pvpn-daemon",
   "crates/pvpn-client",
   "crates/pvpn-cli",
+  "crates/pvpn-tunnel",
   "apps/desktop/src-tauri",
 ]
 
@@ -22,6 +23,7 @@ pvpn-core = { path = "crates/pvpn-core" }
 pvpn-auth = { path = "crates/pvpn-auth" }
 pvpn-daemon = { path = "crates/pvpn-daemon" }
 pvpn-client = { path = "crates/pvpn-client" }
+pvpn-tunnel = { path = "crates/pvpn-tunnel" }
 
 anyhow = "1"
 thiserror = "2"
